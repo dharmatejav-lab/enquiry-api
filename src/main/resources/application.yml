@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: enquiry-api
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/enquiries}
+    username: ${DB_USER:enquiry}
+    password: ${DB_PASSWORD:enquiry}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate   # Flyway owns the schema
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
