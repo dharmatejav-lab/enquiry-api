@@ -16,7 +16,7 @@ class AccessFilterTest {
             "has a space in it and is long enough"})
     void refusesToStartWithoutAUsableKey(String key) {
         IllegalStateException e = assertThrows(IllegalStateException.class,
-                () -> new AccessFilter(key, 10, 60, new ObjectMapper()));
+                () -> new AccessFilter(key, 10, 60, false, new ObjectMapper()));
         if (!key.isBlank()) {
             assertFalse(e.getMessage().contains(key));
         }
@@ -25,6 +25,6 @@ class AccessFilterTest {
     @ParameterizedTest
     @ValueSource(ints = {32, 64})
     void startsWithALongEnoughKey(int length) {
-        assertDoesNotThrow(() -> new AccessFilter("k".repeat(length), 10, 60, new ObjectMapper()));
+        assertDoesNotThrow(() -> new AccessFilter("k".repeat(length), 10, 60, false, new ObjectMapper()));
     }
 }

@@ -18,9 +18,19 @@ server:
 
 app:
   api-key: ${API_KEY:}   # required, no default: the app will not start without it
+  docs:
+    enabled: ${API_DOCS:false}   # Swagger UI and /v3/api-docs, readable without the key
   rate-limit:
     per-client-per-minute: 10
     global-per-minute: 60
+
+springdoc:
+  api-docs:
+    enabled: ${app.docs.enabled}
+  swagger-ui:
+    enabled: ${app.docs.enabled}
+  override-with-generic-response: false   # each operation lists its own responses
+  paths-to-match: /api/**
 
 management:
   endpoints:

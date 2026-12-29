@@ -9,6 +9,10 @@ import com.dharmalabs.enquiry.web.dto.CreatedEnquiryResponse;
 import com.dharmalabs.enquiry.web.dto.DraftReplyResponse;
 import com.dharmalabs.enquiry.web.dto.EnquiryResponse;
 import com.dharmalabs.enquiry.web.dto.PageResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -43,6 +47,13 @@ public class EnquiryController {
      * 201 for a new enquiry, 200 when the same Idempotency-Key and body are sent again. This is the one public
      * endpoint under /api, so it answers with a receipt and not the enquiry.
      */
+    @Operation(summary = "Submit an enquiry (public, rate limited)")
+    @SecurityRequirements
+    @ApiResponse(responseCode = "201", description = "Received", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "200", description = "Already received with this Idempotency-Key", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content)
+    @ApiResponse(responseCode = "409", description = "Idempotency-Key already used for a different enquiry", content = @Content)
+    @ApiResponse(responseCode = "429", description = "Too many requests; see Retry-After", content = @Content)
     @PostMapping
     public ResponseEntity<CreatedEnquiryResponse> create(
             @RequestHeader(name = "Idempotency-Key", required = false)
@@ -58,6 +69,10 @@ public class EnquiryController {
         return ResponseEntity.created(URI.create("/api/v1/enquiries/" + id)).body(receipt);
     }
 
+    @Operation(summary = "List enquiries, newest first")
+    @ApiResponse(responseCode = "200", description = "A page of enquiries", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Missing or wrong API key", content = @Content)
     @GetMapping
     public PageResponse<EnquiryResponse> list(
             @RequestParam(required = false) EnquiryStatus status,
@@ -67,22 +82,44 @@ public class EnquiryController {
         return service.list(status, minScore, page, size);
     }
 
+    @Operation(summary = "Get one enquiry with its score breakdown")
+    @ApiResponse(responseCode = "200", description = "The enquiry", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Missing or wrong API key", content = @Content)
+    @ApiResponse(responseCode = "404", description = "No such enquiry", content = @Content)
     @GetMapping("/{id}")
     public EnquiryResponse get(@PathVariable UUID id) {
         return service.get(id);
     }
 
+    @Operation(summary = "Move an enquiry to its next status")
+    @ApiResponse(responseCode = "200", description = "The updated enquiry", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Missing or wrong API key", content = @Content)
+    @ApiResponse(responseCode = "404", description = "No such enquiry", content = @Content)
+    @ApiResponse(responseCode = "409", description = "That move is not allowed, or the enquiry changed meanwhile", content = @Content)
     @PatchMapping("/{id}/status")
     public EnquiryResponse changeStatus(@PathVariable UUID id, @Valid @RequestBody ChangeStatusRequest request) {
         return service.changeStatus(id, request.status());
     }
 
+    @Operation(summary = "Write and store a draft reply. Sends nothing")
+    @ApiResponse(responseCode = "201", description = "The new draft", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Missing or wrong API key", content = @Content)
+    @ApiResponse(responseCode = "404", description = "No such enquiry", content = @Content)
+    @ApiResponse(responseCode = "409", description = "The enquiry is not ready for a draft", content = @Content)
     @PostMapping("/{id}/draft-reply")
     @ResponseStatus(HttpStatus.CREATED)
     public DraftReplyResponse createDraft(@PathVariable UUID id) {
         return service.createDraft(id);
     }
 
+    @Operation(summary = "List the drafts for an enquiry, oldest first")
+    @ApiResponse(responseCode = "200", description = "The drafts", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Missing or wrong API key", content = @Content)
+    @ApiResponse(responseCode = "404", description = "No such enquiry", content = @Content)
     @GetMapping("/{id}/drafts")
     public List<DraftReplyResponse> listDrafts(@PathVariable UUID id) {
         return service.listDrafts(id);

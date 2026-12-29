@@ -88,6 +88,12 @@ To read the enquiry and its score, send the key:
 curl http://localhost:8080/api/v1/enquiries -H "X-API-Key: $API_KEY"
 ```
 
+## API docs
+
+With Docker Compose, Swagger UI is at <http://localhost:8080/swagger-ui.html> and the OpenAPI description at `/v3/api-docs`. To call a protected endpoint from the page, press **Authorize** and paste your key.
+
+Both can be read without the key, so the app leaves them off unless `API_DOCS=true`. Docker Compose turns them on for local use; set `API_DOCS=false` in `.env` to turn them off.
+
 ## API key and rate limits
 
 - The key comes from the `API_KEY` environment variable: at least 32 visible characters, no spaces. There is no default, and the app will not start without it. To change it, edit `.env` and run `docker compose up` again.

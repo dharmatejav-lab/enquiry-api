@@ -21,6 +21,8 @@ services:
       DB_PASSWORD: enquiry
       # From your shell or .env. The app will not start without it.
       API_KEY: ${API_KEY:-}
+      # Swagger UI for local use. The app itself leaves it off.
+      API_DOCS: ${API_DOCS:-true}
     ports:
       # This machine only: enquiries hold personal details and this setup is for development.
       - "127.0.0.1:8080:8080"
