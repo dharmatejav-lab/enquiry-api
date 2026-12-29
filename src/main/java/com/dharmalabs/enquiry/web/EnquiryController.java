@@ -5,6 +5,7 @@ import com.dharmalabs.enquiry.service.CreateResult;
 import com.dharmalabs.enquiry.service.EnquiryService;
 import com.dharmalabs.enquiry.web.dto.ChangeStatusRequest;
 import com.dharmalabs.enquiry.web.dto.CreateEnquiryRequest;
+import com.dharmalabs.enquiry.web.dto.CreatedEnquiryResponse;
 import com.dharmalabs.enquiry.web.dto.DraftReplyResponse;
 import com.dharmalabs.enquiry.web.dto.EnquiryResponse;
 import com.dharmalabs.enquiry.web.dto.PageResponse;
@@ -38,18 +39,23 @@ public class EnquiryController {
         this.service = service;
     }
 
-    /** 201 for a new enquiry, 200 when the same Idempotency-Key and body are sent again. */
+    /**
+     * 201 for a new enquiry, 200 when the same Idempotency-Key and body are sent again. This is the one public
+     * endpoint under /api, so it answers with a receipt and not the enquiry.
+     */
     @PostMapping
-    public ResponseEntity<EnquiryResponse> create(
+    public ResponseEntity<CreatedEnquiryResponse> create(
             @RequestHeader(name = "Idempotency-Key", required = false)
             @Pattern(regexp = "[\\x21-\\x7E]{1,100}", message = "must be 1-100 visible characters with no spaces")
             String idempotencyKey,
             @Valid @RequestBody CreateEnquiryRequest request) {
         CreateResult result = service.create(request, idempotencyKey);
+        UUID id = result.enquiry().id();
+        CreatedEnquiryResponse receipt = CreatedEnquiryResponse.received(id);
         if (!result.created()) {
-            return ResponseEntity.ok(result.enquiry());
+            return ResponseEntity.ok(receipt);
         }
-        return ResponseEntity.created(URI.create("/api/v1/enquiries/" + result.enquiry().id())).body(result.enquiry());
+        return ResponseEntity.created(URI.create("/api/v1/enquiries/" + id)).body(receipt);
     }
 
     @GetMapping

@@ -17,13 +17,19 @@ flowchart LR
 
 ## Run it
 
-You need Docker.
+You need Docker. First make an API key, once. It goes in `.env`, which Git ignores (on Windows, run this in Git Bash):
+
+```bash
+echo "API_KEY=$(openssl rand -hex 32)" >> .env
+```
+
+Then start it:
 
 ```bash
 docker compose up --build
 ```
 
-The API is then at `http://localhost:8080`. To run one enquiry through every step (needs `curl` and `jq`):
+The API is then at `http://localhost:8080`. To run one enquiry through every step (needs `curl` and `jq`; reads the key from `.env`):
 
 ```bash
 scripts/smoke.sh
@@ -37,18 +43,18 @@ To run the tests (needs Java 17 or later, no database):
 
 ## Endpoints
 
-All paths start with `/api/v1`.
+All paths start with `/api/v1`. Creating an enquiry is public. Every other endpoint needs the key.
 
 | Method | Path | What it does |
 |---|---|---|
-| POST | `/enquiries` | Validates, scores and stores an enquiry |
+| POST | `/enquiries` | **Public.** Validates, scores and stores an enquiry. Returns only its `id` and `status` |
 | GET | `/enquiries` | Lists enquiries, newest first. Optional: `status`, `minScore`, `page`, `size` (up to 100) |
 | GET | `/enquiries/{id}` | One enquiry with its score breakdown |
 | PATCH | `/enquiries/{id}/status` | Moves it to the next status |
 | POST | `/enquiries/{id}/draft-reply` | Writes and stores a draft reply. Sends nothing |
 | GET | `/enquiries/{id}/drafts` | The drafts for an enquiry, oldest first |
 
-`GET /actuator/health` reports whether the API and its database are up.
+`GET /actuator/health` reports whether the API and its database are up. It needs no key.
 
 ```bash
 curl -X POST http://localhost:8080/api/v1/enquiries \
@@ -69,6 +75,25 @@ curl -X POST http://localhost:8080/api/v1/enquiries \
 - `budget` (optional): `OVER_75K`, `BETWEEN_25K_AND_75K`, `UNDER_25K`, `NOT_STATED`
 - `timeline` (optional): `ASAP`, `WITHIN_1_MONTH`, `ONE_TO_THREE_MONTHS`, `LATER`, `NOT_STATED`
 - `phone` and `businessName` are optional. `message` is 20 to 2,000 characters.
+
+The answer is a receipt, with no score or spam flag, so a sender cannot learn how to get past the checks:
+
+```json
+{"id": "7f8c1a52-3a55-4a0e-9a55-0b8c1f6f2d11", "status": "NEW"}
+```
+
+To read the enquiry and its score, send the key:
+
+```bash
+curl http://localhost:8080/api/v1/enquiries -H "X-API-Key: $API_KEY"
+```
+
+## API key and rate limits
+
+- The key comes from the `API_KEY` environment variable: at least 32 visible characters, no spaces. There is no default, and the app will not start without it. To change it, edit `.env` and run `docker compose up` again.
+- A missing or wrong key gets `401`.
+- Creating an enquiry is limited to 10 a minute for each client address and 60 a minute for everyone together. Each limit allows that many at once and then refills steadily. Over it, the answer is `429` with a `Retry-After` header in seconds. Invalid and repeated requests count too. The limits are set in `application.yml`.
+- The counts are kept in memory, and `X-Forwarded-For` is ignored.
 
 Errors use the standard problem format (RFC 9457). Validation errors add an `errors` object with a message for each field.
 
@@ -108,19 +133,25 @@ Every enquiry gets 0 to 100 points, and each rule records its points and its rea
 ## Design decisions
 
 - **Rules, not AI, for scoring.** The same enquiry always gets the same score, and every point can be explained.
-- **Idempotency keys.** A form that is submitted twice with the same `Idempotency-Key` creates one enquiry: the second call returns the first result with `200`. The same key with a different body is a `409`. A unique constraint in PostgreSQL settles requests that arrive together.
+- **Idempotency keys.** A form that is submitted twice with the same `Idempotency-Key` creates one enquiry: the second call returns the first receipt with `200`. The same key with a different body is a `409`. A unique constraint in PostgreSQL settles requests that arrive together.
 - **Optimistic locking.** If two people change the same enquiry at once, the slower one gets a `409` instead of silently overwriting the other.
 - **Flyway owns the schema.** Hibernate only validates against it, so a mismatch stops the app at startup.
 
 ## Tests
 
 - Unit tests cover the scoring rules and their boundaries, the status flow, the reply templates and the service.
-- Controller tests cover each endpoint and its error responses.
+- Controller tests cover each endpoint, its error responses, the API key and the rate limits.
 - CI runs those on every push to `main` and every pull request. It then starts the API with a real PostgreSQL through Docker Compose and runs `scripts/smoke.sh`, which also exercises the migration and the queries.
 
 ## Not in this version
 
-**There is no login or API key, so don't put this on the internet as it is.** Enquiries hold names, emails and phone numbers. Docker Compose only opens the API to your own machine for that reason.
+**Don't put this on the internet as it is.** Enquiries hold names, emails and phone numbers, so Docker Compose only opens the API to your own machine. Before any deployment it still needs:
+
+- HTTPS, or the key travels in plain text.
+- A real database password. The one in this repository is for local development.
+- A decision on client addresses: behind a proxy, every caller would share one rate limit.
+
+There are also no user accounts: one key gives full access.
 
 Also left out: sending email, AI-written replies, a user interface and deployment.
 

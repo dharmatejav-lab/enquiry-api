@@ -13,6 +13,15 @@ spring:
     deserialization:
       fail-on-unknown-properties: true
 
+server:
+  forward-headers-strategy: none   # rate limits use the real connection address
+
+app:
+  api-key: ${API_KEY:}   # required, no default: the app will not start without it
+  rate-limit:
+    per-client-per-minute: 10
+    global-per-minute: 60
+
 management:
   endpoints:
     web:

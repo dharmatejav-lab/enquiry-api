@@ -36,12 +36,18 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(EnquiryController.class)
+/** The rate limits are raised because these tests share one client address. AccessControlTest covers them. */
+@WebMvcTest(controllers = EnquiryController.class, properties = {
+        "app.rate-limit.per-client-per-minute=1000",
+        "app.rate-limit.global-per-minute=1000"})
+@Import(TestApiKey.class)
 class EnquiryControllerTest {
 
     private static final String BASE = "/api/v1/enquiries";
@@ -64,20 +70,22 @@ class EnquiryControllerTest {
         mvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content(VALID))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", BASE + "/" + ID))
-                .andExpect(jsonPath("$.score").value(35))
-                .andExpect(jsonPath("$.band").value("COLD"))
-                .andExpect(jsonPath("$.scoreBreakdown[0].rule").value("service_match"))
-                .andExpect(jsonPath("$.createdAt").value("2026-12-29T10:00:00Z"));
+                .andExpect(content().json("""
+                        {"id": "%s", "status": "NEW"}
+                        """.formatted(ID), JsonCompareMode.STRICT));
     }
 
+    /** A replay must not reveal what has happened since, such as a person marking the enquiry as spam. */
     @Test
-    void replayReturns200() throws Exception {
-        when(service.create(any(), eq("form-123"))).thenReturn(new CreateResult(enquiry(EnquiryStatus.NEW), false));
+    void replayReturns200WithTheSameReceipt() throws Exception {
+        when(service.create(any(), eq("form-123"))).thenReturn(new CreateResult(enquiry(EnquiryStatus.SPAM), false));
 
         mvc.perform(post(BASE).header("Idempotency-Key", "form-123")
                         .contentType(MediaType.APPLICATION_JSON).content(VALID))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(ID.toString()));
+                .andExpect(content().json("""
+                        {"id": "%s", "status": "NEW"}
+                        """.formatted(ID), JsonCompareMode.STRICT));
     }
 
     @Test
@@ -180,7 +188,11 @@ class EnquiryControllerTest {
         when(service.get(ID)).thenReturn(enquiry(EnquiryStatus.TRIAGED));
 
         mvc.perform(get(BASE + "/" + ID)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("TRIAGED"));
+                .andExpect(jsonPath("$.status").value("TRIAGED"))
+                .andExpect(jsonPath("$.score").value(35))
+                .andExpect(jsonPath("$.band").value("COLD"))
+                .andExpect(jsonPath("$.scoreBreakdown[0].rule").value("service_match"))
+                .andExpect(jsonPath("$.createdAt").value("2026-12-29T10:00:00Z"));
     }
 
     @Test

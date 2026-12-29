@@ -29,6 +29,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+      - name: Make a throwaway API key for this run
+        run: |
+          key="$(openssl rand -hex 32)"
+          echo "::add-mask::$key"
+          echo "API_KEY=$key" >> "$GITHUB_ENV"
       - name: Start the API and PostgreSQL
         run: docker compose up --build --wait --wait-timeout 180
       - name: Run one enquiry end to end

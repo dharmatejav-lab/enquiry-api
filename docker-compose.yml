@@ -19,8 +19,10 @@ services:
       DB_URL: jdbc:postgresql://db:5432/enquiries
       DB_USER: enquiry
       DB_PASSWORD: enquiry
+      # From your shell or .env. The app will not start without it.
+      API_KEY: ${API_KEY:-}
     ports:
-      # This machine only: v1 has no login, and enquiries hold personal details.
+      # This machine only: enquiries hold personal details and this setup is for development.
       - "127.0.0.1:8080:8080"
     depends_on:
       db:
