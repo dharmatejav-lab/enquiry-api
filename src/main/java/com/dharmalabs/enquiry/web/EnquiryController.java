@@ -3,10 +3,12 @@ package com.dharmalabs.enquiry.web;
 import com.dharmalabs.enquiry.domain.EnquiryStatus;
 import com.dharmalabs.enquiry.service.CreateResult;
 import com.dharmalabs.enquiry.service.EnquiryService;
+import com.dharmalabs.enquiry.web.dto.ApproveDraftRequest;
 import com.dharmalabs.enquiry.web.dto.ChangeStatusRequest;
 import com.dharmalabs.enquiry.web.dto.CreateEnquiryRequest;
 import com.dharmalabs.enquiry.web.dto.CreatedEnquiryResponse;
 import com.dharmalabs.enquiry.web.dto.DraftReplyResponse;
+import com.dharmalabs.enquiry.web.dto.EditDraftRequest;
 import com.dharmalabs.enquiry.web.dto.EnquiryResponse;
 import com.dharmalabs.enquiry.web.dto.PageResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -123,5 +126,29 @@ public class EnquiryController {
     @GetMapping("/{id}/drafts")
     public List<DraftReplyResponse> listDrafts(@PathVariable UUID id) {
         return service.listDrafts(id);
+    }
+
+    @Operation(summary = "Edit a draft. Editing an approved draft removes the approval")
+    @ApiResponse(responseCode = "200", description = "The updated draft", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Missing or wrong API key", content = @Content)
+    @ApiResponse(responseCode = "404", description = "No such enquiry or draft", content = @Content)
+    @ApiResponse(responseCode = "409", description = "Stale version, or the enquiry is closed or spam", content = @Content)
+    @PutMapping("/{id}/drafts/{draftId}")
+    public DraftReplyResponse editDraft(@PathVariable UUID id, @PathVariable UUID draftId,
+                                        @Valid @RequestBody EditDraftRequest request) {
+        return service.editDraft(id, draftId, request.body(), request.version());
+    }
+
+    @Operation(summary = "Approve a draft. Sends nothing")
+    @ApiResponse(responseCode = "200", description = "The approved draft", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Missing or wrong API key", content = @Content)
+    @ApiResponse(responseCode = "404", description = "No such enquiry or draft", content = @Content)
+    @ApiResponse(responseCode = "409", description = "Stale version, or the enquiry is closed or spam", content = @Content)
+    @PostMapping("/{id}/drafts/{draftId}/approve")
+    public DraftReplyResponse approveDraft(@PathVariable UUID id, @PathVariable UUID draftId,
+                                           @Valid @RequestBody ApproveDraftRequest request) {
+        return service.approveDraft(id, draftId, request.version());
     }
 }

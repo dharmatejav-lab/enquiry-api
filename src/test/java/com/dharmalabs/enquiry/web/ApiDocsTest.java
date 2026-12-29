@@ -52,7 +52,9 @@ class ApiDocsTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.paths.keys()", containsInAnyOrder("/api/v1/enquiries",
                             "/api/v1/enquiries/{id}", "/api/v1/enquiries/{id}/status",
-                            "/api/v1/enquiries/{id}/draft-reply", "/api/v1/enquiries/{id}/drafts")))
+                            "/api/v1/enquiries/{id}/draft-reply", "/api/v1/enquiries/{id}/drafts",
+                            "/api/v1/enquiries/{id}/drafts/{draftId}",
+                            "/api/v1/enquiries/{id}/drafts/{draftId}/approve")))
                     .andExpect(jsonPath("$.components.securitySchemes.apiKey.name").value("X-API-Key"))
                     .andExpect(jsonPath("$.security[0].apiKey").exists())
                     .andExpect(jsonPath(list + ".post.security", hasSize(0)))

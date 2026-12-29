@@ -1,6 +1,7 @@
 package com.dharmalabs.enquiry.web;
 
 import com.dharmalabs.enquiry.service.ConflictException;
+import com.dharmalabs.enquiry.service.DraftNotFoundException;
 import com.dharmalabs.enquiry.service.EnquiryNotFoundException;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +31,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
+    @ExceptionHandler(DraftNotFoundException.class)
+    ProblemDetail draftNotFound(DraftNotFoundException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+    }
+
     @ExceptionHandler(ConflictException.class)
     ProblemDetail conflict(ConflictException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
@@ -38,7 +44,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(OptimisticLockingFailureException.class)
     ProblemDetail changedMeanwhile() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
-                "This enquiry was changed by another request. Load it again and retry.");
+                "This record was changed by another request. Load it again and retry.");
     }
 
     @Override

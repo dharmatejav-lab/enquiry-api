@@ -61,6 +61,8 @@ class AccessControlTest {
             "PATCH,  " + ONE + "/status",
             "POST,   " + ONE + "/draft-reply",
             "GET,    " + ONE + "/drafts",
+            "PUT,    " + ONE + "/drafts/7f8c1a52-3a55-4a0e-9a55-0b8c1f6f2d11",
+            "POST,   " + ONE + "/drafts/7f8c1a52-3a55-4a0e-9a55-0b8c1f6f2d11/approve",
             "DELETE, " + ONE,
             "PUT,    " + BASE,
             "POST,   " + BASE + "/",

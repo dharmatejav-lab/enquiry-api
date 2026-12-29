@@ -119,6 +119,36 @@ public class EnquiryService {
         return drafts.findByEnquiryIdOrderByCreatedAtAsc(id).stream().map(DraftReplyResponse::from).toList();
     }
 
+    /** Changes the text of a draft. The enquiry's own status does not move. */
+    @Transactional
+    public DraftReplyResponse editDraft(UUID id, UUID draftId, String body, int version) {
+        DraftReply draft = findForReview(id, draftId, version);
+        draft.edit(body);
+        return DraftReplyResponse.from(drafts.saveAndFlush(draft));
+    }
+
+    /** Records that a person approved this text. Approving does not send it, and nothing else here does. */
+    @Transactional
+    public DraftReplyResponse approveDraft(UUID id, UUID draftId, int version) {
+        DraftReply draft = findForReview(id, draftId, version);
+        draft.approve();
+        return DraftReplyResponse.from(drafts.saveAndFlush(draft));
+    }
+
+    private DraftReply findForReview(UUID id, UUID draftId, int version) {
+        EnquiryStatus status = find(id).getStatus();
+        DraftReply draft = drafts.findById(draftId)
+                .filter(found -> found.getEnquiryId().equals(id))
+                .orElseThrow(() -> new DraftNotFoundException(draftId));
+        if (status == EnquiryStatus.CLOSED || status == EnquiryStatus.SPAM) {
+            throw new ConflictException("Drafts cannot be changed once the enquiry is " + status);
+        }
+        if (draft.getVersion() != version) {
+            throw new ConflictException("This draft was changed by another request. Load it again and retry.");
+        }
+        return draft;
+    }
+
     private Enquiry find(UUID id) {
         return enquiries.findById(id).orElseThrow(() -> new EnquiryNotFoundException(id));
     }

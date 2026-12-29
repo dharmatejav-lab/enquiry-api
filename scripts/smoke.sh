@@ -82,10 +82,24 @@ check "draft is written for the lead" "$draft" '.template == "HOT" and (.body | 
 drafts=$(call 200 -H "$AUTH" "$BASE/$id/drafts")
 check "draft is stored" "$drafts" 'length == 1'
 
+draft_url="$BASE/$id/drafts/$(jq -r .id <<<"$draft")"
+edited=$(call 200 -H "$AUTH" -X PUT "$draft_url" -d '{"body":"Hi Asha, edited by a person.","version":0}')
+check "draft can be edited" "$edited" '.body == "Hi Asha, edited by a person." and .status == "DRAFT" and .version == 1'
+call 409 -H "$AUTH" -X POST "$draft_url/approve" -d '{"version":0}' >/dev/null
+echo "ok: text the approver has not seen cannot be approved"
+approved=$(call 200 -H "$AUTH" -X POST "$draft_url/approve" -d '{"version":1}')
+check "draft can be approved" "$approved" '.status == "APPROVED" and .approvedAt != null and .version == 2'
+reopened=$(call 200 -H "$AUTH" -X PUT "$draft_url" -d '{"body":"Hi Asha, changed again.","version":2}')
+check "editing takes the approval away" "$reopened" '.status == "DRAFT" and .approvedAt == null'
+call 401 "$draft_url/approve" -X POST -d '{"version":3}' >/dev/null
+echo "ok: approving needs the key"
+
 listed=$(call 200 -H "$AUTH" "$BASE?status=DRAFTED&minScore=70&size=100")
 check "list filters by status and score" "$listed" "any(.items[]; .id == \"$id\") and all(.items[]; .status == \"DRAFTED\" and .score >= 70)"
 
 closed=$(call 200 -H "$AUTH" -X PATCH "$BASE/$id/status" -d '{"status":"CLOSED"}')
 check "enquiry can be closed" "$closed" '.status == "CLOSED"'
+call 409 -H "$AUTH" -X POST "$draft_url/approve" -d '{"version":3}' >/dev/null
+echo "ok: drafts of a closed enquiry cannot be changed"
 
 echo "All smoke checks passed."

@@ -53,6 +53,8 @@ All paths start with `/api/v1`. Creating an enquiry is public. Every other endpo
 | PATCH | `/enquiries/{id}/status` | Moves it to the next status |
 | POST | `/enquiries/{id}/draft-reply` | Writes and stores a draft reply. Sends nothing |
 | GET | `/enquiries/{id}/drafts` | The drafts for an enquiry, oldest first |
+| PUT | `/enquiries/{id}/drafts/{draftId}` | Edits a draft. Body: `body` (up to 5,000 characters) and `version` |
+| POST | `/enquiries/{id}/drafts/{draftId}/approve` | Approves a draft. Body: `version`. Sends nothing |
 
 `GET /actuator/health` reports whether the API and its database are up. It needs no key.
 
@@ -118,6 +120,14 @@ stateDiagram-v2
 ```
 
 Any other move returns `409 Conflict`.
+
+## Reviewing drafts
+
+A draft starts as `DRAFT` and a person can approve it, which makes it `APPROVED`. Approving records the decision and the time. It sends nothing.
+
+- Send the `version` you read. If the draft changed in the meantime, you get `409`, so only text you have seen is approved.
+- Editing an approved draft puts it back to `DRAFT`.
+- Drafts of a `CLOSED` or `SPAM` enquiry cannot be edited or approved.
 
 ## Scoring rules
 

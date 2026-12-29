@@ -10,12 +10,14 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.dharmalabs.enquiry.domain.Budget;
+import com.dharmalabs.enquiry.domain.DraftStatus;
 import com.dharmalabs.enquiry.domain.EnquiryStatus;
 import com.dharmalabs.enquiry.domain.LeadBand;
 import com.dharmalabs.enquiry.domain.ScoreItem;
@@ -23,6 +25,7 @@ import com.dharmalabs.enquiry.domain.ServiceType;
 import com.dharmalabs.enquiry.domain.Timeline;
 import com.dharmalabs.enquiry.service.ConflictException;
 import com.dharmalabs.enquiry.service.CreateResult;
+import com.dharmalabs.enquiry.service.DraftNotFoundException;
 import com.dharmalabs.enquiry.service.EnquiryNotFoundException;
 import com.dharmalabs.enquiry.service.EnquiryService;
 import com.dharmalabs.enquiry.web.dto.DraftReplyResponse;
@@ -256,8 +259,48 @@ class EnquiryControllerTest {
         mvc.perform(get(BASE + "/" + ID + "/drafts")).andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(1)));
     }
 
+    @Test
+    void editDraftPassesTheTrimmedTextAndVersion() throws Exception {
+        UUID draftId = UUID.randomUUID();
+        when(service.editDraft(ID, draftId, "Hello Asha", 2)).thenReturn(draft());
+
+        mvc.perform(put(BASE + "/" + ID + "/drafts/" + draftId).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"body\": \"  Hello Asha \", \"version\": 2}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DRAFT"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"body\": \"  \", \"version\": 0}", "{\"body\": \"Hi\"}",
+            "{\"body\": \"a\\u0000b\", \"version\": 0}",
+            "{\"body\": \"Hi\", \"version\": 0, \"status\": \"APPROVED\"}"})
+    void editDraftRejectsBadRequests(String json) throws Exception {
+        mvc.perform(put(BASE + "/" + ID + "/drafts/" + UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void approveDraftNeedsAVersion() throws Exception {
+        mvc.perform(post(BASE + "/" + ID + "/drafts/" + UUID.randomUUID() + "/approve")
+                        .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.version").exists());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void approveDraftReturns404ForAnUnknownDraft() throws Exception {
+        UUID draftId = UUID.randomUUID();
+        when(service.approveDraft(ID, draftId, 0)).thenThrow(new DraftNotFoundException(draftId));
+
+        mvc.perform(post(BASE + "/" + ID + "/drafts/" + draftId + "/approve")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"version\": 0}"))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.detail", containsString(draftId.toString())));
+    }
+
     private static DraftReplyResponse draft() {
-        return new DraftReplyResponse(UUID.randomUUID(), ID, LeadBand.WARM, "Hi Asha", NOW);
+        return new DraftReplyResponse(UUID.randomUUID(), ID, LeadBand.WARM, "Hi Asha", DraftStatus.DRAFT, 0, NOW, NOW,
+                null);
     }
 
     private static EnquiryResponse enquiry(EnquiryStatus status) {
