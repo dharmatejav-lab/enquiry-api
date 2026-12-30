@@ -155,6 +155,8 @@ Every enquiry gets 0 to 100 points, and each rule records its points and its rea
 
 ## Tests
 
+151 unit and controller tests, all passing in the [CI run of 29 December 2026](https://github.com/dharmatejav-lab/enquiry-api/actions/runs/52528493298).
+
 - Unit tests cover the scoring rules and their boundaries, the status flow, the reply templates and the service.
 - Controller tests cover each endpoint, its error responses, the API key and the rate limits.
 - CI runs those on every push to `main` and every pull request. It then starts the API with a real PostgreSQL through Docker Compose and runs `scripts/smoke.sh`, which also exercises the migration and the queries.
